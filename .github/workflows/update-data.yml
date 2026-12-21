@@ -1,0 +1,39 @@
+name: Cap nhat ket qua XSMB hang ngay
+
+on:
+  schedule:
+    # 11:50 UTC = 18:50 giờ Việt Nam; 13:00 UTC = 20:00 (chạy lại phòng khi nguồn chậm)
+    - cron: "50 11 * * *"
+    - cron: "0 13 * * *"
+    # 01:00 UTC = 08:00 sáng hôm sau, bù nếu tối hôm trước lỗi
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tai ket qua moi
+        run: python tools/update_data.py
+      - name: Luu len kho
+        run: |
+          if git diff --quiet -- data/xsmb.json; then
+            echo "Khong co ky moi"
+            exit 0
+          fi
+          git config user.name "xsmb-bot"
+          git config user.email "xsmb-bot@users.noreply.github.com"
+          git add data/xsmb.json
+          git commit -m "Cap nhat XSMB $(python -c 'import json;print(json.load(open("data/xsmb.json",encoding="utf-8"))["latest"])')"
+          git push
