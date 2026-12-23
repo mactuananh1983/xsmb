@@ -1,0 +1,190 @@
+name: Build & Kiem Dinh App iPhone (GitHub Pages PWA & File IPA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "index.html"
+      - "css/**"
+      - "js/**"
+      - "sw.js"
+      - "manifest.webmanifest"
+      - ".github/workflows/build-iphone.yml"
+
+jobs:
+  verify-and-bundle-pwa:
+    name: Kiem dinh Động cơ Đề V5 + Giải Mơ AI & Đóng gói Offline HTML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Kiểm tra cú pháp JS & Chạy thử nghiệm 16 mô hình Lô + 15 mô hình Đề V5 + Sổ Mơ AI
+        run: |
+          node --check js/engine.js
+          node --check js/special_and_xien.js
+          node --check js/dream_decoder.js
+          node --check js/app.js
+          node -e '
+            const fs = require("fs");
+            global.XSMBEngine = require("./js/engine.js");
+            global.XSMBSpecialXien = require("./js/special_and_xien.js");
+            global.XSMBDreamDecoder = require("./js/dream_decoder.js");
+            const raw = JSON.parse(fs.readFileSync("./data/xsmb.json", "utf8"));
+            const W = [5,5,5,5,5,5,5,5,5,5,4,4,4,4,4,4,4,4,4,4,3,3,3,2,2,2,2];
+            const draws = raw.draws.map(([date, station, s]) => {
+              const nums = s.split(" ").map((v, i) => v.padStart(W[i], "0"));
+              const all = nums.map(x => x.slice(-2));
+              const cnt = {};
+              for (const a of all) cnt[a] = (cnt[a] || 0) + 1;
+              const wd = (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7;
+              return {
+                date, day_of_week: wd, day_name: XSMBEngine.WEEKDAY_NAMES_VN[wd], station,
+                prizes: {
+                  special: nums[0], prize1: nums[1], prize2: nums.slice(2,4), prize3: nums.slice(4,10),
+                  prize4: nums.slice(10,14), prize5: nums.slice(14,20), prize6: nums.slice(20,23), prize7: nums.slice(23,27),
+                  _flat107: nums.join("")
+                },
+                special_last2: nums[0].slice(-2), all_last2: all, unique_last2: Object.keys(cnt).sort(), last2_counts: cnt
+              };
+            });
+            const lo = XSMBEngine.generatePrediction(draws, "loto27");
+            const de = XSMBEngine.generatePrediction(draws, "special", null, null, "meta_ridge_stacking", "hedge_borda_v5");
+            const spRep = XSMBSpecialXien.buildUnifiedSpecialReport(draws, de, "hedge_borda_v5");
+            const drm = XSMBDreamDecoder.analyzeDreamOffline("Mơ thấy rắn vàng bò vào nhà và nhặt tiền 68", lo, spRep, null);
+            if (!spRep || spRep.dan_16.length !== 16 || spRep.dan_giao_thoa.length !== 18) throw new Error("V5 Special report invalid");
+            if (!drm || !drm.bach_thu_de_mo || drm.ranked_candidates.length < 2) throw new Error("Dream Decoder invalid");
+            console.log("SMOKE_OK draws=" + draws.length + " topLo=" + lo.predictions[0].number + " topDeV5=" + spRep.dan_10[0] + " dreamBT=" + drm.bach_thu_de_mo);
+          '
+
+      - name: Đóng gói bản đơn tệp Offline HTML cho iPhone
+        run: |
+          python3 - << 'PY'
+          import base64, pathlib
+          root = pathlib.Path(".")
+          html = (root / "index.html").read_text(encoding="utf-8")
+          css = (root / "css/app.css").read_text(encoding="utf-8")
+          icon_b64 = base64.b64encode((root / "icons/apple-touch-icon.png").read_bytes()).decode("ascii")
+          icon_uri = f"data:image/png;base64,{icon_b64}"
+          data_json = (root / "data/xsmb.json").read_text(encoding="utf-8").replace("</", "<\\/")
+          html = html.replace('href="icons/apple-touch-icon.png"', f'href="{icon_uri}"')
+          html = html.replace('href="icons/icon-192.png"', f'href="{icon_uri}"')
+          html = html.replace('<link rel="manifest" href="manifest.webmanifest">', "")
+          html = html.replace('<link rel="stylesheet" href="css/app.css">', f"<style>\n{css}\n</style>")
+          patch_fetch = (
+            "<script>\n"
+            f"window.__INLINE_XSMB_JSON__ = {data_json};\n"
+            "const __origFetch = window.fetch.bind(window);\n"
+            "window.fetch = function(u, opts) {\n"
+            "  if (typeof u === 'string' && u.startsWith('data/xsmb.json')) {\n"
+            "    return Promise.resolve(new Response(JSON.stringify(window.__INLINE_XSMB_JSON__), {status: 200, headers: {'Content-Type': 'application/json'}}));\n"
+            "  }\n"
+            "  return __origFetch(u, opts);\n"
+            "};\n"
+            "</script>\n"
+          )
+          html = html.replace('<script src="js/engine.js"></script>', patch_fetch + '<script src="js/engine.js"></script>', 1)
+          for js_file in ("engine.js", "special_and_xien.js", "dream_decoder.js", "app.js"):
+              code = (root / "js" / js_file).read_text(encoding="utf-8").replace("</script", "<\\/script")
+              html = html.replace(f'<script src="js/{js_file}"></script>', f"<script>\n/* {js_file} */\n{code}\n</script>", 1)
+          pathlib.Path("XSMB_iPhone_Offline.html").write_text(html, encoding="utf-8")
+          print("Built XSMB_iPhone_Offline.html:", pathlib.Path("XSMB_iPhone_Offline.html").stat().st_size, "bytes")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XSMB_iPhone_Offline_HTML
+          path: XSMB_iPhone_Offline.html
+
+  build-iphone-ipa:
+    name: Biên dịch gói cài iPhone .IPA (arm64 Sideloadly / AltStore)
+    runs-on: macos-latest
+    needs: verify-and-bundle-pwa
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Khởi tạo Capacitor iOS & Biên dịch Xcode arm64 .IPA
+        run: |
+          WORK="/tmp/xsmb-cap-ios"
+          rm -rf "$WORK"
+          mkdir -p "$WORK/www"
+          cp -R index.html manifest.webmanifest sw.js css js data icons "$WORK/www/"
+          cd "$WORK"
+          cat > package.json << 'JSON'
+          {
+            "name": "xsmb-nghiencuu-ios",
+            "version": "2.1.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "6.2.0",
+              "@capacitor/ios": "6.2.0"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "6.2.0"
+            }
+          }
+          JSON
+          cat > capacitor.config.json << 'JSON'
+          {
+            "appId": "vn.xsmb.nghiencuu",
+            "appName": "XSMB Nghiên Cứu",
+            "webDir": "www",
+            "ios": {
+              "contentInset": "automatic"
+            }
+          }
+          JSON
+          npm install --no-audit --no-fund
+          npx cap add ios
+          cp www/icons/icon-512.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png || true
+          npx cap sync ios
+          cd ios/App
+          if [ -f Podfile ]; then
+            pod install
+          fi
+          if [ -d App.xcworkspace ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -arch arm64 \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -arch arm64 \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              AD_HOC_CODE_SIGNING_ALLOWED=YES
+          fi
+          brew list ldid &>/dev/null || brew install ldid
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          ldid -S "$APP_PATH/App"
+          if [ -d "$APP_PATH/Frameworks" ]; then
+            find "$APP_PATH/Frameworks" -type f -perm +111 -exec ldid -S {} \; || true
+          fi
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/App.app
+          zip -qry "$GITHUB_WORKSPACE/XSMB_Nghien_Cuu_iPhone.ipa" Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XSMB_Nghien_Cuu_iPhone_IPA
+          path: XSMB_Nghien_Cuu_iPhone.ipa
+          if-no-files-found: error

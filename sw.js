@@ -1,12 +1,13 @@
-// Bộ nhớ đệm offline cho app XSMB iPhone.
-// Vỏ app: ưu tiên bộ nhớ đệm (mở được khi không có mạng).
-// Dữ liệu (data/xsmb.json): ưu tiên mạng để luôn lấy kết quả mới nhất, mất mạng thì dùng bản đã lưu.
-const VERSION = "xsmb-iphone-v1.0.0";
+// Bộ nhớ đệm offline cho app XSMB iPhone (V2.1 — Tích hợp Động cơ Đề V5 15 Thuật toán & Giải mã giấc mơ AI Gemini).
+// Vỏ app & mã nguồn: ưu tiên mạng khi trực tuyến để luôn nhận bản cập nhật giao diện mới nhất từ GitHub Pages ngay lần mở đầu tiên, tự chuyển sang bộ nhớ đệm khi mất mạng.
+const VERSION = "xsmb-iphone-v2.1.0";
 const SHELL = [
   "./",
   "./index.html",
   "./css/app.css",
   "./js/engine.js",
+  "./js/special_and_xien.js",
+  "./js/dream_decoder.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./icons/apple-touch-icon.png",
@@ -31,7 +32,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // nguồn ngoài: để trình duyệt tự xử lý
+  if (url.origin !== self.location.origin) return;
 
   if (url.pathname.endsWith("/data/xsmb.json")) {
     e.respondWith(
@@ -44,6 +45,29 @@ self.addEventListener("fetch", (e) => {
           return res;
         })
         .catch(() => caches.match("./data/xsmb.json"))
+    );
+    return;
+  }
+
+  // Network-first cho HTML/JS/CSS để iPhone PWA nhận tính năng mới ngay lập tức khi có mạng, Offline fallback tức thì khi mất mạng
+  const isCodeOrDoc =
+    req.mode === "navigate" ||
+    url.pathname.endsWith("/") ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".css");
+
+  if (isCodeOrDoc) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
     );
     return;
   }

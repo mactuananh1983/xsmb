@@ -227,16 +227,59 @@ main { max-width: 640px; margin: 0 auto; padding: 4px 14px calc(var(--tabbar-h) 
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
   display: flex; justify-content: space-around;
-  padding: 6px 6px calc(var(--safe-b) + 6px);
+  padding: 6px 3px calc(var(--safe-b) + 6px);
   background: var(--card);
   background: color-mix(in srgb, var(--card) 88%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   border-top: 1px solid var(--line);
 }
-.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; color: var(--text-3); font-size: 10.5px; font-weight: 600; max-width: 110px; }
-.tab svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 1px; color: var(--text-3); font-size: 10px; font-weight: 600; max-width: 110px; white-space: nowrap; }
+.tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab.active { color: var(--accent); }
+
+/* Giải mã giấc mơ & Phễu Dàn Đề V5 */
+.dream-hero { background: linear-gradient(140deg, #4F46E5, #7C3AED); color: #fff; border: 0; }
+.dream-hero .card-s, .dream-hero .muted { color: rgba(255, 255, 255, .82); }
+.dream-banner {
+  background: linear-gradient(135deg, rgba(99, 102, 241, .13), rgba(168, 85, 247, .13));
+  border: 1px solid rgba(139, 92, 246, .32);
+}
+.input-txt, .textarea-txt {
+  width: 100%; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card-2); color: var(--text);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  padding: 10px 12px; outline: none;
+}
+.input-txt:focus, .textarea-txt:focus { border-color: var(--accent); background: var(--card); }
+.textarea-txt { resize: vertical; min-height: 78px; }
+.dream-hero .textarea-txt {
+  background: rgba(255, 255, 255, .15); color: #fff; border-color: rgba(255, 255, 255, .28);
+}
+.dream-hero .textarea-txt::placeholder { color: rgba(255, 255, 255, .72); }
+.dream-hero .textarea-txt:focus { background: rgba(255, 255, 255, .22); border-color: #FDE68A; }
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 9px 0; }
+.pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  background: var(--card-2); color: var(--text-2); border: 1px solid var(--line);
+}
+.pill.on { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent); font-weight: 700; }
+.dream-hero .pill { background: rgba(255, 255, 255, .16); color: #fff; border-color: transparent; }
+.dream-hero .pill:active, .pill:active { transform: scale(.96); }
+.btn-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-grid2 .btn + .btn { margin-top: 0; }
+.btn.purple { background: linear-gradient(135deg, #F59E0B, #D97706); color: #fff; }
+.btn.violet { background: linear-gradient(135deg, #6366F1, #8B5CF6); color: #fff; }
+.btn.sm { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; width: auto; }
+.btn:disabled { opacity: .6; }
+.ai-prose {
+  white-space: pre-wrap; word-break: break-word;
+  font-size: 14px; line-height: 1.58; color: var(--text);
+  background: var(--card-2); border-radius: 14px; padding: 12px 13px; border: 1px solid var(--line);
+}
+.chip.elim { opacity: .62; text-decoration: line-through; }
+.chip.gold { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
 
 /* Bottom sheet */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(2, 6, 23, .45); opacity: 0; pointer-events: none; transition: opacity .22s; }
