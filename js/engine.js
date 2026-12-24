@@ -216,22 +216,22 @@
 
   const DEFAULT_WEIGHTS = {
     loto27: {
-      bayesian: 0.085,
-      dirichlet: 0.055,
-      markov: 0.075,
-      vmm_markov2: 0.015,
-      hazard: 0.165,
-      weibull: 0.12,
-      marginal: 0.045,
-      station: 0.13,
-      poisson: 0.02,
-      spectral_dft: 0.01,
-      zscore_chi2: 0.01,
-      entropy_kl: 0.055,
-      bridge_107: 0.04,
-      ising_mirror: 0.035,
-      knn_analog: 0.045,
-      gradient_gbdt: 0.095,
+      bayesian: 0.145,
+      dirichlet: 0.03,
+      markov: 0.012,
+      vmm_markov2: 0.008,
+      hazard: 0.065,
+      weibull: 0.21,
+      marginal: 0.015,
+      station: 0.155,
+      poisson: 0.045,
+      spectral_dft: 0.008,
+      zscore_chi2: 0.095,
+      entropy_kl: 0.025,
+      bridge_107: 0.01,
+      ising_mirror: 0.012,
+      knn_analog: 0.13,
+      gradient_gbdt: 0.035,
     },
     special: {
       bayesian: 0.075,
@@ -1508,28 +1508,81 @@
     return rawRes;
   }
 
+  function computeSingleStepModelSkills(modelsOut, actF, actCount, targetSum, mode) {
+    const stepSkills = {};
+    if (mode === "loto27") {
+      const pBase = actCount / 100.0;
+      for (const k of MODEL_KEYS) {
+        const vec = modelsOut[k];
+        const order = Array.from({ length: 100 }, (_, idx) => idx).sort(
+          (a, b) => vec[b] - vec[a] || a - b
+        );
+        let h5 = 0;
+        let h10 = 0;
+        for (let pos = 0; pos < 10; pos++) {
+          if (actF[order[pos]]) {
+            h10 += 1;
+            if (pos < 5) h5 += 1;
+          }
+        }
+        const ge2Bonus = h5 >= 2 ? 0.45 : h5 === 0 ? -0.3 : 0.1;
+        stepSkills[k] =
+          (h5 - 5.0 * pBase) * 0.65 + (h10 - 10.0 * pBase) * 0.2 + ge2Bonus;
+      }
+      return stepSkills;
+    }
+
+    const pBase = targetSum / 100.0;
+    let baseBrier = 0.0;
+    for (let i = 0; i < 100; i++) {
+      const y = actF[i] ? 1.0 : 0.0;
+      baseBrier += Math.pow(pBase - y, 2);
+    }
+    for (const k of MODEL_KEYS) {
+      const vec = modelsOut[k];
+      let brierK = 0.0;
+      for (let i = 0; i < 100; i++) {
+        const y = actF[i] ? 1.0 : 0.0;
+        brierK += Math.pow(vec[i] - y, 2);
+      }
+      const top8 = Array.from({ length: 100 }, (_, idx) => idx)
+        .sort((a, b) => vec[b] - vec[a] || a - b)
+        .slice(0, 8);
+      let topHits = 0.0;
+      for (let pos = 0; pos < top8.length; pos++) {
+        if (actF[top8[pos]]) topHits += 1.0 / (pos + 2.0);
+      }
+      stepSkills[k] = 12.0 * (baseBrier - brierK) + 0.35 * topHits;
+    }
+    return stepSkills;
+  }
+
   function computePrequentialModelSkills(
     draws,
     mode = "loto27",
-    lookback = 12,
+    lookback = 40,
     precomputed = null
   ) {
     const n = draws.length;
-    const skillScores = {};
-    for (const k of MODEL_KEYS) skillScores[k] = 0.0;
-    if (n < 45 || lookback <= 0) return skillScores;
+    const skFast = {};
+    const skSlow = {};
+    for (const k of MODEL_KEYS) {
+      skFast[k] = 0.0;
+      skSlow[k] = 0.0;
+    }
+    if (n < 45 || lookback <= 0) return skSlow;
 
     const pc =
       precomputed && precomputed.activeFlags && precomputed.prefixHashes
         ? precomputed
         : prepareCompactDraws(draws, mode);
-    const startT = Math.max(35, n - lookback);
-    const decay = 0.94;
+    const effLb = mode === "loto27" ? Math.max(lookback, 40) : lookback;
+    const startT = Math.max(35, n - effLb);
 
     for (let t = startT; t < n; t++) {
-      const wStep = Math.pow(decay, n - 1 - t);
+      const age = n - 1 - t;
       const td = draws[t];
-      const stepKey = `${mode}|${t}|${pc.prefixHashes[t]}|${td.date}|${td.prizes?.special ?? td.special_last2}`;
+      const stepKey = `v6|${mode}|${t}|${pc.prefixHashes[t]}|${td.date}|${td.prizes?.special ?? td.special_last2}`;
       let stepSkills = lruGet(PREQ_STEP_CACHE, stepKey);
       if (!stepSkills) {
         const { modelsOut, targetSum } = computeSixteenModelsRaw(
@@ -1538,39 +1591,39 @@
           mode,
           pc
         );
-        const actF = pc.activeFlags[t];
-        const pBase = targetSum / 100.0;
-        let baseBrier = 0.0;
-        for (let i = 0; i < 100; i++) {
-          const y = actF[i] ? 1.0 : 0.0;
-          baseBrier += Math.pow(pBase - y, 2);
-        }
-
-        stepSkills = {};
-        for (const k of MODEL_KEYS) {
-          const vec = modelsOut[k];
-          let brierK = 0.0;
-          for (let i = 0; i < 100; i++) {
-            const y = actF[i] ? 1.0 : 0.0;
-            brierK += Math.pow(vec[i] - y, 2);
-          }
-          const top8 = Array.from({ length: 100 }, (_, idx) => idx)
-            .sort((a, b) => vec[b] - vec[a])
-            .slice(0, 8);
-          let topHits = 0.0;
-          for (let pos = 0; pos < top8.length; pos++) {
-            if (actF[top8[pos]]) topHits += 1.0 / (pos + 2.0);
-          }
-          stepSkills[k] = 12.0 * (baseBrier - brierK) + 0.35 * topHits;
-        }
+        stepSkills = computeSingleStepModelSkills(
+          modelsOut,
+          pc.activeFlags[t],
+          pc.activeTuples[t].length,
+          targetSum,
+          mode
+        );
         lruSet(PREQ_STEP_CACHE, stepKey, stepSkills, 1024);
       }
 
-      for (const k of MODEL_KEYS) {
-        skillScores[k] += wStep * stepSkills[k];
+      if (mode === "loto27") {
+        if (age < 12) {
+          const wf = Math.pow(0.88, age);
+          for (const k of MODEL_KEYS) skFast[k] += wf * stepSkills[k];
+        }
+        if (age < 40) {
+          const ws = Math.pow(0.96, age);
+          for (const k of MODEL_KEYS) skSlow[k] += ws * stepSkills[k];
+        }
+      } else {
+        const wStep = Math.pow(0.94, age);
+        for (const k of MODEL_KEYS) skSlow[k] += wStep * stepSkills[k];
       }
     }
-    return skillScores;
+
+    if (mode === "loto27") {
+      const out = {};
+      for (const k of MODEL_KEYS) {
+        out[k] = 0.55 * skFast[k] + 0.45 * (skSlow[k] * 0.4);
+      }
+      return out;
+    }
+    return skSlow;
   }
 
   function combineEnsembleProbs(
@@ -1591,7 +1644,6 @@
     }
 
     let effW = { ...baseW };
-    let bmaW = { ...baseW };
     if (prequentialLl) {
       const vals = MODEL_KEYS.map((k) => prequentialLl[k] || 0.0);
       const meanSk = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -1599,41 +1651,45 @@
         vals.reduce((acc, v) => acc + Math.pow(v - meanSk, 2), 0) / vals.length
       );
       if (stdSk > 1e-6) {
-        const rawBma = {};
-        let swB = 0.0;
-        for (const k of MODEL_KEYS) {
-          const arg = Math.max(
-            -0.8,
-            Math.min(
-              0.9,
-              (0.45 * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.65)
-            )
-          );
-          rawBma[k] = Math.max(0.012, baseW[k] * Math.exp(arg));
-          swB += rawBma[k];
-        }
-        for (const k of MODEL_KEYS) bmaW[k] = rawBma[k] / swB;
-
-        if (method === "super_stacking" || method === "bayesian_bma") {
-          const eta = method === "bayesian_bma" ? 0.45 : 0.22;
+        if (method === "meta_ridge_stacking") {
+          const etaMr = targetSum > 5.0 ? 1.3 : 0.45;
+          const rawMr = {};
+          let swMr = 0.0;
+          for (const k of MODEL_KEYS) {
+            const arg = Math.max(
+              -1.6,
+              Math.min(
+                1.6,
+                (etaMr * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.3)
+              )
+            );
+            rawMr[k] = Math.max(0.003, baseW[k] * Math.exp(arg));
+            swMr += rawMr[k];
+          }
+          swMr = swMr || 1.0;
+          for (const k of MODEL_KEYS) effW[k] = rawMr[k] / swMr;
+        } else if (method === "super_stacking" || method === "bayesian_bma") {
+          const eta =
+            targetSum > 5.0 && method === "super_stacking"
+              ? 0.85
+              : method === "bayesian_bma"
+                ? 0.65
+                : 0.35;
           const rawPost = {};
           let sw = 0.0;
           for (const k of MODEL_KEYS) {
             const arg = Math.max(
-              -0.8,
+              -1.2,
               Math.min(
-                0.9,
-                (eta * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.65)
+                1.2,
+                (eta * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.45)
               )
             );
-            rawPost[k] = Math.max(0.012, baseW[k] * Math.exp(arg));
+            rawPost[k] = Math.max(0.005, baseW[k] * Math.exp(arg));
             sw += rawPost[k];
           }
+          sw = sw || 1.0;
           for (const k of MODEL_KEYS) effW[k] = rawPost[k] / sw;
-        } else if (method === "meta_ridge_stacking") {
-          for (const k of MODEL_KEYS) {
-            effW[k] = 0.5 * baseW[k] + 0.5 * bmaW[k];
-          }
         }
       }
     }
@@ -1641,19 +1697,21 @@
     const p0Approx = clampProb(targetSum / 100.0);
     const bLogit = logit(p0Approx);
     const targetDisp = targetSum > 5.0 ? 0.095 : 0.22;
+    const normZByModel = {};
     const stdLogitsByModel = {};
 
     for (const k of MODEL_KEYS) {
       const rawL = modelsOut[k].map(logit);
-      const mL = rawL.reduce((a, b) => a + b, 0) / 100.0;
+      const mL = rawL.reduce((a, b) => a + b, 0) * 0.01;
       const sdL = Math.sqrt(
-        rawL.reduce((acc, x) => acc + Math.pow(x - mL, 2), 0) / 100.0
+        rawL.reduce((acc, x) => acc + Math.pow(x - mL, 2), 0) * 0.01
       );
       if (sdL > 1e-7) {
-        stdLogitsByModel[k] = rawL.map(
-          (x) => bLogit + targetDisp * ((x - mL) / sdL)
-        );
+        const zK = rawL.map((x) => (x - mL) / sdL);
+        normZByModel[k] = zK;
+        stdLogitsByModel[k] = zK.map((zV) => bLogit + targetDisp * zV);
       } else {
+        normZByModel[k] = new Array(100).fill(0.0);
         stdLogitsByModel[k] = new Array(100).fill(bLogit);
       }
     }
@@ -1691,7 +1749,7 @@
       for (const k of MODEL_KEYS) {
         const vec = modelsOut[k];
         const order = Array.from({ length: 100 }, (_, idx) => idx).sort(
-          (a, b) => vec[b] - vec[a]
+          (a, b) => vec[b] - vec[a] || a - b
         );
         const rk = new Int32Array(100);
         order.forEach((idx, pos) => (rk[idx] = pos + 1));
@@ -1711,10 +1769,10 @@
         scores[i] = sc;
         sumSc += sc;
       }
-      const meanSc = sumSc / 100.0;
+      const meanSc = sumSc * 0.01;
       let varSc = 0.0;
       for (let i = 0; i < 100; i++) varSc += Math.pow(scores[i] - meanSc, 2);
-      const sdSc = Math.sqrt(varSc / 100.0) || 1.0;
+      const sdSc = Math.sqrt(varSc * 0.01) || 1.0;
       const disp = targetSum > 5.0 ? 0.085 : 0.2;
       const mapped = Array.from({ length: 100 }, (_, i) =>
         sigmoid(bLogit + disp * ((scores[i] - meanSc) / sdSc))
@@ -1725,7 +1783,7 @@
     if (method === "log_pool") return { probs: calcLogPool(0.85, true), effWeights: effW };
     if (method === "linear_pool") return { probs: calcLinearPool(0.88, true), effWeights: effW };
     if (method === "borda_rank") return { probs: calcBordaPool(), effWeights: effW };
-    if (method === "bayesian_bma") return { probs: calcLinearPool(0.85, false), effWeights: effW };
+    if (method === "bayesian_bma") return { probs: calcLinearPool(0.88, true), effWeights: effW };
 
     if (method === "super_stacking") {
       const pLog = calcLogPool(0.92, true);
@@ -1740,33 +1798,51 @@
       };
     }
 
-    // Default Flagship: 'meta_ridge_stacking'
-    const stdProbsMap = Object.fromEntries(
-      MODEL_KEYS.map((k) => [k, stdLogitsByModel[k].map(sigmoid)])
-    );
-    const pStdPrior = calibrateProbVector(
-      Array.from({ length: 100 }, (_, i) => {
-        let s = 0.0;
-        for (const k of MODEL_KEYS) s += baseW[k] * stdProbsMap[k][i];
-        return clampProb(s);
-      }),
-      targetSum,
-      0.88
-    );
-    const pRawBma = calibrateProbVector(
-      Array.from({ length: 100 }, (_, i) => {
-        let s = 0.0;
-        for (const k of MODEL_KEYS) s += bmaW[k] * modelsOut[k][i];
-        return clampProb(s);
-      }),
-      targetSum,
-      0.85
-    );
-    const metaMix = Array.from({ length: 100 }, (_, i) =>
-      clampProb(0.5 * pStdPrior[i] + 0.5 * pRawBma[i])
+    // Default Flagship V6: 'meta_ridge_stacking'
+    const zAcc = new Float64Array(100);
+    const bAcc = new Float64Array(100);
+    for (const k of MODEL_KEYS) {
+      const wk = effW[k];
+      const vec = modelsOut[k];
+      const zk = normZByModel[k];
+      const order = Array.from({ length: 100 }, (_, idx) => idx).sort(
+        (a, b) => vec[b] - vec[a] || a - b
+      );
+      for (let pIdx = 0; pIdx < 100; pIdx++) {
+        const pos = pIdx + 1;
+        const idxI = order[pIdx];
+        bAcc[idxI] += wk * (0.5 * ((100.5 - pos) / 100.0) + 0.5 * (8.0 / (7.0 + pos)));
+      }
+      for (let i = 0; i < 100; i++) {
+        zAcc[i] += wk * zk[i];
+      }
+    }
+    let sumZ = 0.0;
+    let sumB = 0.0;
+    for (let i = 0; i < 100; i++) {
+      sumZ += zAcc[i];
+      sumB += bAcc[i];
+    }
+    const mz = sumZ * 0.01;
+    const mb = sumB * 0.01;
+    let varZ = 0.0;
+    let varB = 0.0;
+    for (let i = 0; i < 100; i++) {
+      varZ += Math.pow(zAcc[i] - mz, 2);
+      varB += Math.pow(bAcc[i] - mb, 2);
+    }
+    const sdz = Math.sqrt(varZ * 0.01) || 1.0;
+    const sdb = Math.sqrt(varB * 0.01) || 1.0;
+    const zRat = 0.85;
+    const metaRaw = Array.from({ length: 100 }, (_, i) =>
+      sigmoid(
+        bLogit +
+          targetDisp *
+            (zRat * ((zAcc[i] - mz) / sdz) + (1.0 - zRat) * ((bAcc[i] - mb) / sdb))
+      )
     );
     return {
-      probs: calibrateProbVector(metaMix, targetSum, 0.92),
+      probs: calibrateProbVector(metaRaw, targetSum, 0.9),
       effWeights: effW,
     };
   }
@@ -1861,7 +1937,7 @@
       method === "meta_ridge_stacking" ||
       method === "super_stacking" ||
       method === "bayesian_bma"
-        ? computePrequentialModelSkills(draws, mode, 12, precomp)
+        ? computePrequentialModelSkills(draws, mode, 40, precomp)
         : null;
 
     let { probs: ensProbs, effWeights } = combineEnsembleProbs(
@@ -2037,7 +2113,7 @@
 
     const precomp = prepareCompactDraws(draws, mode);
     const startIdx = Math.max(minTrain, n - testDays);
-    const warmStart = Math.max(minTrain, startIdx - 20);
+    const warmStart = Math.max(minTrain, startIdx - 40);
     const stepCache = [];
     const stepSkillsHistory = [];
 
@@ -2056,12 +2132,38 @@
 
       if (t >= startIdx) {
         const rollingSk = {};
-        for (const k of MODEL_KEYS) rollingSk[k] = 0.0;
-        const recWin = stepSkillsHistory.slice(-30).reverse();
-        recWin.forEach((pastSk, ageIdx) => {
-          const wd = Math.pow(0.94, ageIdx);
-          for (const k of MODEL_KEYS) rollingSk[k] += wd * pastSk[k];
-        });
+        if (mode === "loto27") {
+          const skF = {};
+          const skS = {};
+          for (const k of MODEL_KEYS) {
+            skF[k] = 0.0;
+            skS[k] = 0.0;
+          }
+          stepSkillsHistory
+            .slice(-12)
+            .reverse()
+            .forEach((pastSk, ageIdx) => {
+              const wf = Math.pow(0.88, ageIdx);
+              for (const k of MODEL_KEYS) skF[k] += wf * pastSk[k];
+            });
+          stepSkillsHistory
+            .slice(-40)
+            .reverse()
+            .forEach((pastSk, ageIdx) => {
+              const ws = Math.pow(0.96, ageIdx);
+              for (const k of MODEL_KEYS) skS[k] += ws * pastSk[k];
+            });
+          for (const k of MODEL_KEYS) {
+            rollingSk[k] = 0.55 * skF[k] + 0.45 * (skS[k] * 0.4);
+          }
+        } else {
+          for (const k of MODEL_KEYS) rollingSk[k] = 0.0;
+          const recWin = stepSkillsHistory.slice(-30).reverse();
+          recWin.forEach((pastSk, ageIdx) => {
+            const wd = Math.pow(0.94, ageIdx);
+            for (const k of MODEL_KEYS) rollingSk[k] += wd * pastSk[k];
+          });
+        }
         stepCache.push({
           modelsOut,
           targetSum,
@@ -2072,27 +2174,13 @@
         });
       }
 
-      const pBase = targetSum / 100.0;
-      let baseBrier = 0.0;
-      for (let i = 0; i < 100; i++) {
-        baseBrier += Math.pow(pBase - (actIdx.has(i) ? 1.0 : 0.0), 2);
-      }
-      const curSk = {};
-      for (const k of MODEL_KEYS) {
-        const vec = modelsOut[k];
-        let bk = 0.0;
-        for (let i = 0; i < 100; i++) {
-          bk += Math.pow(vec[i] - (actIdx.has(i) ? 1.0 : 0.0), 2);
-        }
-        const top8 = Array.from({ length: 100 }, (_, idx) => idx)
-          .sort((a, b) => vec[b] - vec[a])
-          .slice(0, 8);
-        let th = 0.0;
-        top8.forEach((idx, pos) => {
-          if (actIdx.has(idx)) th += 1.0 / (pos + 2.0);
-        });
-        curSk[k] = 12.0 * (baseBrier - bk) + 0.35 * th;
-      }
+      const curSk = computeSingleStepModelSkills(
+        modelsOut,
+        precomp.activeFlags[t],
+        precomp.activeTuples[t].length,
+        targetSum,
+        mode
+      );
       stepSkillsHistory.push(curSk);
     }
 

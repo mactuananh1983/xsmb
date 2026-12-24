@@ -78,53 +78,53 @@
 
   const SPECIAL_COMBINER_METHODS = {
     hedge_borda_v5: {
-      short: "Siêu Học Máy Thích Nghi Hedge 15 Thuật Toán + Borda V5",
-      name: "Siêu Học Máy Thích Nghi Prequential Hedge 15 Thuật Toán + Chuẩn Hóa Z-Logit & Đồng Thuận Borda/RRF",
+      short: "Siêu Học Máy Thích Nghi Hedge Kép 15 Thuật Toán + Borda V6",
+      name: "Siêu Học Máy Thích Nghi Dual-Horizon Hedge (8/30 Kỳ) 15 Thuật Toán + Chuẩn Hóa Z-Logit & Đồng Thuận Borda/RRF",
       adaptive_hedge: true,
       z_ratio: 0.62,
       damping: 0.24,
-      fusion_deep_ratio: 0.94,
+      fusion_deep_ratio: 1.0,
       weights: {
-        bo_bong_kep: 0.16,
-        sinkhorn_ipf_2d: 0.15,
-        polya_cycle_resonance: 0.10,
-        mirror_shadow_coupling: 0.10,
-        cau_de_hieu_chuan: 0.08,
-        dai_tu_phan_vi: 0.07,
+        bo_bong_kep: 0.175,
+        sinkhorn_ipf_2d: 0.165,
+        polya_cycle_resonance: 0.095,
+        dirichlet_multiscale_db: 0.085,
+        chi2_contingency_2d: 0.08,
+        mirror_shadow_coupling: 0.065,
         lo_roi_len_de: 0.06,
-        chi2_contingency_2d: 0.05,
+        chu_ky_kep_sat_hieu: 0.055,
         ou_zscore_db: 0.05,
-        dirichlet_multiscale_db: 0.04,
-        markov_bac2_ewma: 0.04,
-        cham_tong_markov: 0.03,
-        hazard_da_tang: 0.03,
-        weibull_renewal_db: 0.02,
-        chu_ky_kep_sat_hieu: 0.02,
+        cau_de_hieu_chuan: 0.045,
+        weibull_renewal_db: 0.035,
+        dai_tu_phan_vi: 0.03,
+        hazard_da_tang: 0.025,
+        markov_bac2_ewma: 0.02,
+        cham_tong_markov: 0.015,
       },
     },
     bma_bridge_fusion: {
-      short: "Siêu Dung Hợp Z-Logit & Borda 15 Thuật Toán ĐB V5",
+      short: "Siêu Dung Hợp Z-Logit & Borda 15 Thuật Toán ĐB V6",
       name: "Siêu Dung Hợp Chuẩn Hóa Phương Sai Z-Logit & Hạng Borda 15 Thuật Toán Giải Đặc Biệt",
       adaptive_hedge: false,
-      z_ratio: 0.65,
+      z_ratio: 0.64,
       damping: 0.24,
-      fusion_deep_ratio: 0.94,
+      fusion_deep_ratio: 1.0,
       weights: {
-        bo_bong_kep: 0.17,
-        sinkhorn_ipf_2d: 0.16,
-        polya_cycle_resonance: 0.10,
-        mirror_shadow_coupling: 0.09,
-        cau_de_hieu_chuan: 0.08,
-        dai_tu_phan_vi: 0.07,
+        bo_bong_kep: 0.175,
+        sinkhorn_ipf_2d: 0.165,
+        polya_cycle_resonance: 0.095,
+        dirichlet_multiscale_db: 0.085,
+        chi2_contingency_2d: 0.08,
+        mirror_shadow_coupling: 0.065,
         lo_roi_len_de: 0.06,
-        chi2_contingency_2d: 0.05,
+        chu_ky_kep_sat_hieu: 0.055,
         ou_zscore_db: 0.05,
-        dirichlet_multiscale_db: 0.04,
-        markov_bac2_ewma: 0.03,
-        cham_tong_markov: 0.03,
-        hazard_da_tang: 0.03,
-        weibull_renewal_db: 0.02,
-        chu_ky_kep_sat_hieu: 0.02,
+        cau_de_hieu_chuan: 0.045,
+        weibull_renewal_db: 0.035,
+        dai_tu_phan_vi: 0.03,
+        hazard_da_tang: 0.025,
+        markov_bac2_ewma: 0.02,
+        cham_tong_markov: 0.015,
       },
     },
     equilibrium_survival: {
@@ -568,7 +568,7 @@
     const tgtHRaw = Array.from(
       { length: 10 },
       (_, d) =>
-        Math.pow((w12 * 0.1 + 2.0) / (wc12.hw[d] + 2.0), 0.35) *
+        Math.pow((w12 * 0.1 + 2.0) / (wc12.hw[d] + 2.0), 0.32) *
         Math.pow((w45 * 0.1 + 4.0) / (wc45.hw[d] + 4.0), 0.45)
     );
     const shTh = sumArr(tgtHRaw) || 1.0;
@@ -577,7 +577,7 @@
     const tgtTRaw = Array.from(
       { length: 10 },
       (_, d) =>
-        Math.pow((w12 * 0.1 + 2.0) / (wc12.tw[d] + 2.0), 0.35) *
+        Math.pow((w12 * 0.1 + 2.0) / (wc12.tw[d] + 2.0), 0.32) *
         Math.pow((w45 * 0.1 + 4.0) / (wc45.tw[d] + 4.0), 0.45)
     );
     const shTt = sumArr(tgtTRaw) || 1.0;
@@ -586,14 +586,14 @@
     const tgtSRaw = Array.from(
       { length: 10 },
       (_, d) =>
-        Math.pow((w12 * 0.1 + 2.0) / (wc12.sw[d] + 2.0), 0.35) *
+        Math.pow((w12 * 0.1 + 2.0) / (wc12.sw[d] + 2.0), 0.32) *
         Math.pow((w45 * 0.1 + 4.0) / (wc45.sw[d] + 4.0), 0.45)
     );
     const shTs = sumArr(tgtSRaw) || 1.0;
     const tgtS = tgtSRaw.map((v) => v / shTs);
 
     const tgtDRaw = Array.from({ length: 10 }, (_, d) =>
-      Math.pow((w22 * 0.1 + 2.6) / (wc22.dw[d] + 2.6), 0.3)
+      Math.pow((w22 * 0.1 + 2.6) / (wc22.dw[d] + 2.6), 0.28)
     );
     const shTd = sumArr(tgtDRaw) || 1.0;
     const tgtD = tgtDRaw.map((v) => v / shTd);
@@ -632,7 +632,7 @@
     }
     const probM02 = normProb100(grid);
 
-    // M3 (`hazard_da_tang`): Multi-Scale KM Survival Hazard
+    // M3 (`hazard_da_tang`): Multi-Scale KM Survival Hazard (smooth without step cliff)
     const hzCham = discreteHazard(chamGaps, chamGan, 0.19, 20.0);
     const hzTong = discreteHazard(tongGaps, tongGan, 0.1, 20.0);
     const rawM03 = new Array(100);
@@ -642,10 +642,9 @@
       const u = NUM_SUM[i];
       const bk = NUM_BO[i];
       const boRatio = boGan[bk] / (1.0 / BO_BASE_PROB[bk] - 1.0);
-      const boMat = boRatio >= 0.75 && boRatio <= 1.9 ? 1.08 : 1.0;
+      const boMat = boRatio >= 0.75 && boRatio <= 1.9 ? 1.07 : 1.0;
       const ng = numGan[i];
-      const numFactor =
-        ng >= 35 && ng <= 160 ? 1.1 : ng === 0 ? 0.68 : ng <= 4 ? 0.86 : 1.0;
+      const numFactor = ng >= 35 && ng <= 165 ? 1.08 : ng === 0 ? 0.9 : 1.0;
       rawM03[i] =
         Math.pow((0.5 * (hzCham[a] + hzCham[b])) / 0.19, 0.5) *
         Math.pow(hzTong[u] / 0.1, 0.45) *
@@ -690,29 +689,53 @@
     }
     const probM04 = normProb100(rawM04);
 
-    // M5 (`lo_roi_len_de`): Dead-Zone Elimination Filter & Loto Cross-Lag
+    // M5 (`lo_roi_len_de`): Calibrated Lô Rơi 1N/3N + 25d Loto Intensity -> Đề & Gentle Dead-Zone
     const sameH2 = n >= 2 && spHeads[n - 1] === spHeads[n - 2];
     const sameT2 = n >= 2 && spTails[n - 1] === spTails[n - 2];
     const sameS2 = n >= 2 && spSums[n - 1] === spSums[n - 2];
-    const sameBo2 = n >= 2 && spBos[n - 1] === spBos[n - 2];
-    const rec5Sp = new Set();
-    for (let kk = Math.max(0, n - 5); kk < n; kk++) rec5Sp.add(spIdx[kk]);
+    const sameH3 =
+      n >= 3 &&
+      spHeads[n - 1] === spHeads[n - 2] &&
+      spHeads[n - 2] === spHeads[n - 3];
+    const sameT3 =
+      n >= 3 &&
+      spTails[n - 1] === spTails[n - 2] &&
+      spTails[n - 2] === spTails[n - 3];
+    const sameS3 =
+      n >= 3 &&
+      spSums[n - 1] === spSums[n - 2] &&
+      spSums[n - 2] === spSums[n - 3];
+    const cMap1 = draws[n - 1].last2_counts || {};
+    const loto1d = new Map();
+    for (const su of draws[n - 1].unique_last2) {
+      loto1d.set(parseInt(su, 10), Number(cMap1[su] || 1));
+    }
     const loto3d = new Set();
     for (let kk = Math.max(0, n - 3); kk < n; kk++) {
       for (const su of draws[kk].unique_last2) loto3d.add(parseInt(su, 10));
     }
+    const w25Lo = Math.min(25, n);
+    const loto25dCnt = new Int32Array(100);
+    for (let kk = n - w25Lo; kk < n; kk++) {
+      const cMap25 = draws[kk].last2_counts || {};
+      for (const su of draws[kk].unique_last2) {
+        loto25dCnt[parseInt(su, 10)] += Number(cMap25[su] || 1);
+      }
+    }
     const rawM05 = new Array(100);
     for (let i = 0; i < 100; i++) {
-      let v = 1.0;
-      if (i === spIdx[n - 1]) v *= 0.55;
-      else if (rec5Sp.has(i)) v *= 0.8;
-      if (sameH2 && NUM_HEAD[i] === spHeads[n - 1]) v *= 0.8;
-      if (sameT2 && NUM_TAIL[i] === spTails[n - 1]) v *= 0.8;
-      if (sameS2 && NUM_SUM[i] === spSums[n - 1]) v *= 0.8;
-      if (sameBo2 && NUM_BO[i] === spBos[n - 1]) v *= 0.83;
-      if (numGan[i] > 320) v *= 0.88;
-      else if (numGan[i] >= 40 && numGan[i] <= 155) v *= 1.07;
-      if (loto3d.has(i)) v *= 1.06;
+      let v = Math.pow((loto25dCnt[i] + 3.5) / (w25Lo * 0.27 + 3.5), 0.22);
+      if (loto1d.has(i)) {
+        v *= loto1d.get(i) >= 2 ? 1.14 : 1.09;
+      } else if (loto3d.has(i)) {
+        v *= 1.04;
+      }
+      if (i === spIdx[n - 1]) v *= 0.84;
+      if (sameH3 && NUM_HEAD[i] === spHeads[n - 1]) v *= 0.85;
+      if (sameT3 && NUM_TAIL[i] === spTails[n - 1]) v *= 0.85;
+      if (sameS3 && NUM_SUM[i] === spSums[n - 1]) v *= 0.85;
+      if (numGan[i] > 340) v *= 0.9;
+      else if (numGan[i] >= 40 && numGan[i] <= 165) v *= 1.06;
       rawM05[i] = v;
     }
     const probM05 = normProb100(rawM05);
@@ -783,14 +806,14 @@
       const u = NUM_SUM[i];
       const bk = NUM_BO[i];
       const zh =
-        ((w12 * 0.1 - wc12.hw[a]) / sd12) * 0.38 +
-        ((w45 * 0.1 - wc45.hw[a]) / sd45) * 0.62;
+        ((w12 * 0.1 - wc12.hw[a]) / sd12) * 0.35 +
+        ((w45 * 0.1 - wc45.hw[a]) / sd45) * 0.65;
       const zt =
-        ((w12 * 0.1 - wc12.tw[b]) / sd12) * 0.38 +
-        ((w45 * 0.1 - wc45.tw[b]) / sd45) * 0.62;
+        ((w12 * 0.1 - wc12.tw[b]) / sd12) * 0.35 +
+        ((w45 * 0.1 - wc45.tw[b]) / sd45) * 0.65;
       const zs =
-        ((w12 * 0.1 - wc12.sw[u]) / sd12) * 0.38 +
-        ((w45 * 0.1 - wc45.sw[u]) / sd45) * 0.62;
+        ((w12 * 0.1 - wc12.sw[u]) / sd12) * 0.35 +
+        ((w45 * 0.1 - wc45.sw[u]) / sd45) * 0.65;
       const zbo =
         (w45 * BO_BASE_PROB[bk] - wc45.bw[bk]) /
         Math.sqrt(Math.max(0.1, w45 * BO_BASE_PROB[bk] * (1.0 - BO_BASE_PROB[bk])));
@@ -800,7 +823,7 @@
     }
     const probM08 = normProb100(rawM08);
 
-    // M9 (`weibull_renewal_db`): Parametric Weibull Renewal Hazard on Chạm · Tổng · Bộ · Số
+    // M9 (`weibull_renewal_db`): Parametric Weibull Renewal Hazard (smooth without step cliff)
     const rawM09 = new Array(100);
     for (let i = 0; i < 100; i++) {
       const a = NUM_HEAD[i];
@@ -819,10 +842,8 @@
       const wbBo = Math.pow(rbK, 0.24) * Math.exp(-0.1 * Math.max(0.0, rbK - 1.5));
       const rnI = numGan[i] / 99.0;
       const wbNm =
-        numGan[i] === 0
-          ? 0.65
-          : Math.pow(Math.min(2.2, rnI + 0.15), 0.18) *
-            Math.exp(-0.12 * Math.max(0.0, rnI - 1.8));
+        Math.pow(Math.min(2.2, rnI + 0.25), 0.14) *
+        Math.exp(-0.11 * Math.max(0.0, rnI - 1.8));
       rawM09[i] = wbCh * wbTg * wbBo * wbNm;
     }
     const probM09 = normProb100(rawM09);
@@ -884,11 +905,13 @@
     }
     const chEw = Array.from(
       { length: 10 },
-      (_, d) => 0.5 * (ewmaChSlow[d] / 0.19) + 0.5 * (0.19 / Math.max(0.06, ewmaChFast[d]))
+      (_, d) =>
+        0.55 * (ewmaChSlow[d] / 0.19) + 0.45 * (0.19 / Math.max(0.08, ewmaChFast[d]))
     );
     const smEw = Array.from(
       { length: 10 },
-      (_, d) => 0.5 * (ewmaSmSlow[d] / 0.1) + 0.5 * (0.1 / Math.max(0.035, ewmaSmFast[d]))
+      (_, d) =>
+        0.55 * (ewmaSmSlow[d] / 0.1) + 0.45 * (0.1 / Math.max(0.045, ewmaSmFast[d]))
     );
     const rawM11 = new Array(100);
     for (let i = 0; i < 100; i++) {
@@ -899,12 +922,12 @@
         Math.pow(ps2[u] / 0.1, 0.42) *
         Math.pow(pq2[NUM_QUAD[i]] / 0.25, 0.24) *
         Math.pow(pp2[NUM_PAR[i]] / 0.25, 0.24) *
-        Math.pow(0.5 * (chEw[a] + chEw[b]), 0.26) *
-        Math.pow(smEw[u], 0.24);
+        Math.pow(0.5 * (chEw[a] + chEw[b]), 0.24) *
+        Math.pow(smEw[u], 0.22);
     }
     const probM11 = normProb100(rawM11);
 
-    // M12 (`cau_de_hieu_chuan`): Anti-Overstreak 107-Digit Board Deficit + 8-Draw Structural Reversion
+    // M12 (`cau_de_hieu_chuan`): 107-Digit Board Deficit + 8-Draw Structural Reversion (smooth)
     const flNow = flattenDraw107Digits(draws[n - 1]).digits;
     const dig107 = new Int32Array(10);
     for (let c = 0; c < flNow.length; c++) {
@@ -916,74 +939,102 @@
       const b = NUM_TAIL[i];
       const u = NUM_SUM[i];
       const bk = NUM_BO[i];
-      const cool = i === spIdx[n - 1] ? 0.62 : rec5Sp.has(i) ? 0.82 : 1.0;
       rawM12[i] =
-        Math.pow(0.5 * (18.7 / (dig107[a] + 8.0) + 18.7 / (dig107[b] + 8.0)), 0.35) *
+        Math.pow(0.5 * (18.7 / (dig107[a] + 8.0) + 18.7 / (dig107[b] + 8.0)), 0.36) *
         Math.pow(
           0.5 *
-            ((w8 * 0.19 + 2.2) / (wc8.cw[a] + 2.2) +
-              (w8 * 0.19 + 2.2) / (wc8.cw[b] + 2.2)),
-          0.38
+            ((w8 * 0.19 + 2.8) / (wc8.cw[a] + 2.8) +
+              (w8 * 0.19 + 2.8) / (wc8.cw[b] + 2.8)),
+          0.3
         ) *
-        Math.pow((w8 * 0.1 + 1.8) / (wc8.sw[u] + 1.8), 0.35) *
-        Math.pow((w8 * BO_BASE_PROB[bk] + 1.5) / (wc8.bw[bk] + 1.5), 0.3) *
-        cool;
+        Math.pow((w8 * 0.1 + 2.2) / (wc8.sw[u] + 2.2), 0.3) *
+        Math.pow((w8 * BO_BASE_PROB[bk] + 1.8) / (wc8.bw[bk] + 1.8), 0.26);
     }
     const probM12 = normProb100(rawM12);
 
-    // M13 (`dirichlet_multiscale_db`): Multi-Scale Decayed Dirichlet Posterior (90/180/365/All) + Anti-Cluster
+    // M13 (`dirichlet_multiscale_db`): Multi-Scale Decayed Dirichlet Posterior (90/180/365/All)
     const rawM13 = new Array(100);
     for (let i = 0; i < 100; i++) {
-      const cool = numGan[i] <= 1 ? 0.62 : numGan[i] <= 6 ? 0.85 : 1.0;
       rawM13[i] =
         Math.pow(
           0.45 * ((cntAll[i] + 1.2) / (n + 120.0)) +
             0.35 * ((cnt365[i] + 0.8) / (w365 + 80.0)) +
             0.2 * ((cnt180[i] + 0.6) / (w180f + 60.0)),
-          0.65
-        ) *
-        Math.pow((w90f * 0.01 + 1.4) / (cnt90[i] + 1.4), 0.35) *
-        cool;
+          0.68
+        ) * Math.pow((w90f * 0.01 + 1.6) / (cnt90[i] + 1.6), 0.32);
     }
     const probM13 = normProb100(rawM13);
 
-    // M14 (`mirror_shadow_coupling`): Loto-27 Mirror BA & Shadow Coupling + Special Cooling
-    const loto7dCnt = new Int32Array(100);
-    for (let kk = Math.max(0, n - 7); kk < n; kk++) {
-      for (const su of draws[kk].unique_last2) loto7dCnt[parseInt(su, 10)] += 1;
+    // M14 (`mirror_shadow_coupling`): Adaptive Continuity & Loto-27 Multi-Window Mirror/Shadow Coupling
+    const wReg = Math.min(8, Math.max(0, n - 1));
+    let touchRepCnt = 0;
+    let lotoFallCnt = 0;
+    for (let kk = n - wReg; kk < n; kk++) {
+      const curS = spList[kk];
+      const prvS = spList[kk - 1];
+      if (prvS.includes(curS[0]) || prvS.includes(curS[1])) {
+        touchRepCnt += 1;
+      }
+      if (draws[kk - 1].unique_last2.includes(curS)) {
+        lotoFallCnt += 1;
+      }
     }
+    const touchRate = touchRepCnt / Math.max(1, wReg);
+    const lotoRate = lotoFallCnt / Math.max(1, wReg);
+
+    const w7Lo = Math.min(7, n);
+    const loto7dCnt = new Int32Array(100);
+    for (let kk = n - w7Lo; kk < n; kk++) {
+      const cMap7 = draws[kk].last2_counts || {};
+      for (const su of draws[kk].unique_last2) {
+        loto7dCnt[parseInt(su, 10)] += Number(cMap7[su] || 1);
+      }
+    }
+    const g7Touches = new Set();
+    const pG7Last = (draws[n - 1].prizes && draws[n - 1].prizes.prize7) || [];
+    for (const s7 of pG7Last) {
+      const s7p = String(s7).padStart(2, "0").slice(-2);
+      g7Touches.add(s7p.charCodeAt(0) - 48);
+      g7Touches.add(s7p.charCodeAt(1) - 48);
+    }
+
+    const touchMult = 1.0 + Math.max(-0.06, Math.min(0.1, 0.28 * (touchRate - 0.34)));
+    const loto1Mult = 1.04 + Math.max(0.0, Math.min(0.14, 0.35 * (lotoRate - 0.22)));
     const rawM14 = new Array(100);
     for (let i = 0; i < 100; i++) {
-      const fSelf =
-        loto7dCnt[i] >= 1 && loto7dCnt[i] <= 2
-          ? 1.08
-          : loto7dCnt[i] >= 4
-            ? 0.94
-            : 1.0;
-      const fMir = loto7dCnt[MIRROR_100[i]] >= 1 ? 1.06 : 0.98;
-      const fShd = loto7dCnt[SHADOW_100[i]] >= 1 ? 1.05 : 0.99;
-      const fCross =
-        numGan[MIRROR_100[i]] <= 2 ? 0.75 : numGan[SHADOW_100[i]] <= 1 ? 0.82 : 1.0;
-      const fCool = numGan[i] === 0 ? 0.6 : numGan[i] <= 3 ? 0.82 : 1.0;
-      rawM14[i] = fSelf * fMir * fShd * fCross * fCool;
+      const a = NUM_HEAD[i];
+      const b = NUM_TAIL[i];
+      let v = Math.pow((w25Lo * 0.27 + 4.5) / (loto25dCnt[i] + 4.5), 0.14);
+      v *= Math.pow((loto7dCnt[i] + 2.5) / (w7Lo * 0.27 + 2.5), 0.14);
+      v *= Math.pow((loto7dCnt[MIRROR_100[i]] + 2.5) / (w7Lo * 0.27 + 2.5), 0.14);
+      v *= Math.pow((loto7dCnt[SHADOW_100[i]] + 2.5) / (w7Lo * 0.27 + 2.5), 0.1);
+      if (loto1d.has(i)) {
+        v *= loto1Mult * (loto1d.get(i) >= 2 ? 1.03 : 1.0);
+      }
+      if (a === lh || a === ltl || b === lh || b === ltl) {
+        v *= touchMult;
+      }
+      if (g7Touches.has(a) || g7Touches.has(b)) {
+        v *= 1.04;
+      }
+      rawM14[i] = v;
     }
     const probM14 = normProb100(rawM14);
 
-    // M15 (`polya_cycle_resonance`): Dirichlet-Multinomial Pólya Shrinkage + Log-Logistic Cycle Resonance
+    // M15 (`polya_cycle_resonance`): Dirichlet-Multinomial Pólya Shrinkage + Smooth Cycle Resonance
     const rawM15 = new Array(100);
     for (let i = 0; i < 100; i++) {
       const estMeanGap = (n + 500.0) / (cntAll[i] + 5.05);
       const ratio = numGan[i] / Math.max(20.0, estMeanGap);
       let resF;
-      if (ratio < 0.05) resF = 0.7;
-      else if (ratio <= 1.45) {
-        resF = 0.92 + 0.22 * Math.sin(Math.PI * Math.min(1.0, ratio / 1.45));
+      if (ratio <= 1.45) {
+        resF = 0.94 + 0.2 * Math.sin(Math.PI * Math.min(1.0, ratio / 1.45));
       } else if (ratio <= 2.8) {
-        resF = 1.02 - 0.08 * (ratio - 1.45);
+        resF = 1.02 - 0.07 * (ratio - 1.45);
       } else {
-        resF = 0.86;
+        resF = 0.88;
       }
-      rawM15[i] = Math.pow((cnt365[i] + 0.35) / (w365 + 35.0), 0.45) * resF;
+      rawM15[i] = Math.pow((cnt365[i] + 0.35) / (w365 + 35.0), 0.48) * resF;
     }
     const probM15 = normProb100(rawM15);
 
@@ -1030,7 +1081,7 @@
     return outVal;
   }
 
-  function computeSpecialPreqWeights(draws, n, priorWeights, prefixHashes, lookback = 28) {
+  function computeSpecialPreqWeights(draws, n, priorWeights, prefixHashes, lookback = 30) {
     if (n < 45 || lookback <= 0) {
       let sw0 = 0.0;
       for (const k of SPECIAL_MODEL_KEYS) sw0 += priorWeights[k];
@@ -1040,14 +1091,20 @@
       return out0;
     }
 
-    const startT = Math.max(35, n - lookback);
-    const skAcc = {};
-    for (const k of SPECIAL_MODEL_KEYS) skAcc[k] = 0.0;
+    const effLb = Math.max(lookback, 30);
+    const startT = Math.max(35, n - effLb);
+    const skFast = {};
+    const skSlow = {};
+    for (const k of SPECIAL_MODEL_KEYS) {
+      skFast[k] = 0.0;
+      skSlow[k] = 0.0;
+    }
 
     for (let t = startT; t < n; t++) {
+      const age = n - 1 - t;
       const actIdx = parseInt(String(draws[t].special_last2).padStart(2, "0"), 10);
       const pHashT = prefixHashes ? prefixHashes[t] : t;
-      const stepCk = `${t}|${pHashT}|${actIdx}`;
+      const stepCk = `v6|${t}|${pHashT}|${actIdx}`;
       let stepSk = SPECIAL_STEP_SKILL_CACHE.get(stepCk);
       if (!stepSk) {
         const subT = compute15SpecialModelsCore(draws, t, draws[t].station, pHashT).subVecs;
@@ -1058,18 +1115,23 @@
             (a, b) => vec[b] - vec[a] || a - b
           );
           const rK = order.indexOf(actIdx) + 1;
-          let sc = (50.5 - rK) / 35.0;
-          if (rK <= 10) sc += 0.7;
-          else if (rK <= 20) sc += 0.4;
-          else if (rK <= 36) sc += 0.2;
+          let sc = (50.5 - rK) / 32.0;
+          if (rK <= 10) sc += 0.72;
+          else if (rK <= 20) sc += 0.42;
+          else if (rK <= 36) sc += 0.22;
+          else if (rK > 64) sc -= 0.22;
           stepSk[k] = sc;
         }
         if (SPECIAL_STEP_SKILL_CACHE.size > 1024) SPECIAL_STEP_SKILL_CACHE.clear();
         SPECIAL_STEP_SKILL_CACHE.set(stepCk, stepSk);
       }
-      const decay = Math.pow(0.955, n - 1 - t);
-      for (const k of SPECIAL_MODEL_KEYS) {
-        skAcc[k] += decay * stepSk[k];
+      if (age < 8) {
+        const df = Math.pow(0.85, age);
+        for (const k of SPECIAL_MODEL_KEYS) skFast[k] += df * stepSk[k];
+      }
+      if (age < 30) {
+        const ds = Math.pow(0.955, age);
+        for (const k of SPECIAL_MODEL_KEYS) skSlow[k] += ds * stepSk[k];
       }
     }
 
@@ -1077,7 +1139,8 @@
     let sw = 0.0;
     for (const k of SPECIAL_MODEL_KEYS) {
       const v =
-        priorWeights[k] * Math.exp(Math.max(-0.65, Math.min(0.85, 0.22 * skAcc[k])));
+        priorWeights[k] *
+        Math.exp(Math.max(-0.85, Math.min(1.0, 0.3 * skFast[k] + 0.18 * skSlow[k])));
       rawW[k] = v;
       sw += v;
     }
@@ -1587,7 +1650,7 @@
     const priorW = combMeta.weights;
     let effWeights;
     if (combMeta.adaptive_hedge) {
-      effWeights = computeSpecialPreqWeights(draws, n, priorW, prefixHashes, 28);
+      effWeights = computeSpecialPreqWeights(draws, n, priorW, prefixHashes, 30);
     } else {
       let sw0 = 0.0;
       for (const k of SPECIAL_MODEL_KEYS) sw0 += priorW[k];
