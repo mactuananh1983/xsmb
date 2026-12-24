@@ -349,6 +349,23 @@
     return logits.map((l) => sigmoid(l + shift));
   }
 
+  function sliceModernRegimeDraws(draws) {
+    if (!Array.isArray(draws) || draws.length <= 1500) return draws;
+    const latestDt = String(draws[draws.length - 1]?.date || "");
+    const yr = parseInt(latestDt.slice(0, 4), 10);
+    if (!Number.isFinite(yr)) return draws;
+    const cutoffIso = `${yr - 4}-01-01`;
+    if (String(draws[0]?.date || "") >= cutoffIso) return draws;
+    let lo = 0;
+    let hi = draws.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (String(draws[mid]?.date || "") < cutoffIso) lo = mid + 1;
+      else hi = mid;
+    }
+    return draws.length - lo >= 365 ? draws.slice(lo) : draws.slice(-1500);
+  }
+
   function determineTargetDrawDate(latestDrawDateStr, nowDate) {
     const todayStr = localTodayIso(nowDate);
     if (!latestDrawDateStr) return todayStr;
@@ -1905,6 +1922,7 @@
     ensembleMethod = "meta_ridge_stacking",
     specialCombiner = "hedge_borda_v5"
   ) {
+    draws = sliceModernRegimeDraws(draws);
     const method = ENSEMBLE_METHODS[ensembleMethod]
       ? ensembleMethod
       : "meta_ridge_stacking";
@@ -1966,13 +1984,17 @@
         const genRatio = 1.0 - deepRatio;
         const deepRaw = sxMod.computeSpecialDeepRaw(draws, tDate, spComb);
         if (deepRaw && deepRaw.deepProbs) {
-          const gz = sxMod.stdZ100Vec(ensProbs);
-          const dz = sxMod.stdZ100Vec(deepRaw.deepProbs);
-          const fused = Array.from(
-            { length: 100 },
-            (_, i) => 0.01 * Math.exp(0.24 * (deepRatio * dz[i] + genRatio * gz[i]))
-          );
-          ensProbs = calibrateProbVector(fused, 1.0, 0.96);
+          if (deepRatio >= 0.999) {
+            ensProbs = deepRaw.deepProbs.slice();
+          } else {
+            const gz = sxMod.stdZ100Vec(ensProbs);
+            const dz = sxMod.stdZ100Vec(deepRaw.deepProbs);
+            const fused = Array.from(
+              { length: 100 },
+              (_, i) => 0.01 * Math.exp(0.24 * (deepRatio * dz[i] + genRatio * gz[i]))
+            );
+            ensProbs = calibrateProbVector(fused, 1.0, 0.96);
+          }
         }
       }
     }
@@ -2102,6 +2124,7 @@
     ensembleMethod = "meta_ridge_stacking",
     specialCombiner = "hedge_borda_v5"
   ) {
+    draws = sliceModernRegimeDraws(draws);
     const method = ENSEMBLE_METHODS[ensembleMethod]
       ? ensembleMethod
       : "meta_ridge_stacking";
@@ -2348,13 +2371,17 @@
           cm,
           rollingSk
         );
-        if (mode === "special" && dzBt) {
-          const gzBt = sxModBt.stdZ100Vec(cp);
-          const cFused = Array.from(
-            { length: 100 },
-            (_, i) => 0.01 * Math.exp(0.24 * (deepRatioBt * dzBt[i] + genRatioBt * gzBt[i]))
-          );
-          cp = calibrateProbVector(cFused, 1.0, 0.96);
+        if (mode === "special" && dzBt && deepVec) {
+          if (deepRatioBt >= 0.999) {
+            cp = deepVec.slice();
+          } else {
+            const gzBt = sxModBt.stdZ100Vec(cp);
+            const cFused = Array.from(
+              { length: 100 },
+              (_, i) => 0.01 * Math.exp(0.24 * (deepRatioBt * dzBt[i] + genRatioBt * gzBt[i]))
+            );
+            cp = calibrateProbVector(cFused, 1.0, 0.96);
+          }
         }
         probsByComb[cm] = cp;
         const cTop5 = Array.from({ length: 100 }, (_, i) => i)
@@ -2481,6 +2508,7 @@
 
   const exported = {
     START_DATE_2026,
+    sliceModernRegimeDraws,
     MIN_SUPPORTED_DATE,
     THEORETICAL_LOTO_PROB,
     THEORETICAL_SPECIAL_PROB,

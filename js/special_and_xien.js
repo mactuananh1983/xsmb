@@ -1610,7 +1610,25 @@
     return { activeBridges, bridgeTags, cauProbs };
   }
 
+  function sliceModernDrawsLocal(draws) {
+    if (!Array.isArray(draws) || draws.length <= 1500) return draws;
+    const latestDt = String(draws[draws.length - 1]?.date || "");
+    const yr = parseInt(latestDt.slice(0, 4), 10);
+    if (!Number.isFinite(yr)) return draws;
+    const cutoffIso = `${yr - 4}-01-01`;
+    if (String(draws[0]?.date || "") >= cutoffIso) return draws;
+    let lo = 0;
+    let hi = draws.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (String(draws[mid]?.date || "") < cutoffIso) lo = mid + 1;
+      else hi = mid;
+    }
+    return draws.length - lo >= 365 ? draws.slice(lo) : draws.slice(-1500);
+  }
+
   function computeSpecialDeepRaw(draws, targetDateIso, specialCombiner = "hedge_borda_v5") {
+    draws = sliceModernDrawsLocal(draws);
     const spComb = SPECIAL_COMBINER_METHODS[specialCombiner]
       ? specialCombiner
       : "hedge_borda_v5";
@@ -1844,6 +1862,7 @@
   // =========================================================================
   class CoOccurrenceCache {
     constructor(draws, lotoRes) {
+      draws = sliceModernDrawsLocal(draws);
       this.draws = draws;
       this.n = draws.length;
       this.probByIdx = new Float64Array(100).fill(0.2377);
