@@ -10,7 +10,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const LS_EXTRA = "xsmb_extra_v1";
   const LS_TRACK = "xsmb_track_v1";
-  const LS_PRED = "xsmb_pred_v6_2";
+  const LS_PRED = "xsmb_pred_v7";
   const LS_UI = "xsmb_ui_v2";
   const CSV_URL = "https://raw.githubusercontent.com/khiemdoan/vietnam-lottery-xsmb-analysis/main/data/xsmb.csv";
   const CSV_URL2 = "https://cdn.jsdelivr.net/gh/khiemdoan/vietnam-lottery-xsmb-analysis@main/data/xsmb.csv";
@@ -302,7 +302,7 @@
     return SX && SX.SPECIAL_COMBINER_METHODS[S.ui.spComb] ? S.ui.spComb : "hedge_borda_v5";
   }
   function predKey() {
-    return `${latestDate()}|${S.draws.length}|v6_2|${activeSpComb()}`;
+    return `${latestDate()}|${S.draws.length}|v7|${activeSpComb()}`;
   }
   function slimPred(r) {
     return {

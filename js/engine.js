@@ -216,22 +216,22 @@
 
   const DEFAULT_WEIGHTS = {
     loto27: {
-      bayesian: 0.145,
-      dirichlet: 0.03,
-      markov: 0.012,
-      vmm_markov2: 0.008,
-      hazard: 0.065,
-      weibull: 0.21,
-      marginal: 0.015,
-      station: 0.155,
-      poisson: 0.045,
-      spectral_dft: 0.008,
-      zscore_chi2: 0.095,
-      entropy_kl: 0.025,
-      bridge_107: 0.01,
-      ising_mirror: 0.012,
-      knn_analog: 0.13,
-      gradient_gbdt: 0.035,
+      bayesian: 0.105,
+      dirichlet: 0.02,
+      markov: 0.004,
+      vmm_markov2: 0.007,
+      hazard: 0.15,
+      weibull: 0.205,
+      marginal: 0.005,
+      station: 0.14,
+      poisson: 0.006,
+      spectral_dft: 0.003,
+      zscore_chi2: 0.145,
+      entropy_kl: 0.015,
+      bridge_107: 0.035,
+      ising_mirror: 0.01,
+      knn_analog: 0.125,
+      gradient_gbdt: 0.025,
     },
     special: {
       bayesian: 0.075,
@@ -258,10 +258,11 @@
     18.0, 24.0,
   ];
 
+  const DENSE_54_POS = Array.from({ length: 54 }, (_, i) => i * 2);
   const STRATEGIC_BRIDGE_PAIRS = [];
-  for (let pa = 0; pa < 105; pa += 6) {
-    for (let pb = pa + 5; pb < 107; pb += 13) {
-      STRATEGIC_BRIDGE_PAIRS.push([pa, pb]);
+  for (let a = 0; a < DENSE_54_POS.length; a++) {
+    for (let b = a + 1; b < DENSE_54_POS.length; b++) {
+      STRATEGIC_BRIDGE_PAIRS.push([DENSE_54_POS[a], DENSE_54_POS[b]]);
     }
   }
 
@@ -1176,47 +1177,69 @@
     });
     const probEntropy = calibrateProbVector(rawEntropy, empiricalTargetSum, 0.45);
 
-    // 13. CAUSAL 107-DIGIT POSITIONAL BRIDGE & 9-TIER PASCAL TENSOR
+    // 13. CAUSAL 107-DIGIT DENSE HIGH-SIGNIFICANCE BRIDGE & 9-TIER PASCAL
     const bridgeScores = new Float64Array(100);
-    const brWin = Math.min(14, nDraws);
+    const brWin = Math.min(13, nDraws);
     const brFlats = [];
     for (let t = nDraws - brWin; t < nDraws; t++) {
       brFlats.push(flatten107Fast(draws[t].prizes));
     }
 
-    if (brFlats.length > 0 && brFlats[brFlats.length - 1].length === 107) {
+    if (
+      brFlats.length >= 2 &&
+      brFlats.every((f) => f && f.length === 107)
+    ) {
       const mBr = brFlats.length - 1;
-      const minHitsReq = Math.max(4, Math.floor(mBr * 0.52));
-      for (const [pa, pb] of STRATEGIC_BRIDGE_PAIRS) {
-        let streak = 0;
-        let hitsW = 0;
-        let alive = true;
-        for (let stepBack = mBr - 1; stepBack >= 0; stepBack--) {
-          const fl = brFlats[stepBack];
-          if (fl.length !== 107) break;
-          const ab = (fl.charCodeAt(pa) - 48) * 10 + (fl.charCodeAt(pb) - 48);
+      const flDigits = brFlats.map((f) => {
+        const arr = new Int32Array(107);
+        for (let c = 0; c < 107; c++) arr[c] = f.charCodeAt(c) - 48;
+        return arr;
+      });
+      const dstFlags = [];
+      for (let sb = 0; sb < mBr; sb++) {
+        dstFlags.push(activeFlags[nDraws - brWin + sb + 1]);
+      }
+      const flNowD = flDigits[mBr];
+
+      for (let pIdx = 0; pIdx < STRATEGIC_BRIDGE_PAIRS.length; pIdx++) {
+        const pa = STRATEGIC_BRIDGE_PAIRS[pIdx][0];
+        const pb = STRATEGIC_BRIDGE_PAIRS[pIdx][1];
+        let stPair = 0;
+        let stDir = 0;
+        let aliveP = true;
+        let aliveD = true;
+        let hitsP = 0;
+        for (let sb = mBr - 1; sb >= 0; sb--) {
+          const dig = flDigits[sb];
+          const ab = dig[pa] * 10 + dig[pb];
           const ba = MIRROR_IDX[ab];
-          const dstArr = activeTuples[nDraws - brWin + stepBack + 1];
-          if (dstArr.includes(ab) || dstArr.includes(ba)) {
-            hitsW += 1;
-            if (alive) streak += 1;
+          const df = dstFlags[sb];
+          const hAb = df[ab] !== 0;
+          const hBa = df[ba] !== 0;
+          if (hAb || hBa) {
+            hitsP += 1;
+            if (aliveP) stPair += 1;
+            if (hAb && aliveD) stDir += 1;
+            else aliveD = false;
           } else {
-            alive = false;
+            aliveP = false;
+            aliveD = false;
           }
         }
-        if (streak >= 2 || hitsW >= minHitsReq) {
-          const flNow = brFlats[brFlats.length - 1];
-          const abNow =
-            (flNow.charCodeAt(pa) - 48) * 10 + (flNow.charCodeAt(pb) - 48);
-          const baNow = MIRROR_IDX[abNow];
-          const wVote = 0.08 * streak + 0.025 * hitsW;
+        const abNow = flNowD[pa] * 10 + flNowD[pb];
+        const baNow = MIRROR_IDX[abNow];
+        if (stDir >= 3) {
+          bridgeScores[abNow] += 0.3 * (stDir - 2);
+        }
+        if (stPair >= 5 || hitsP >= 9) {
+          const wVote =
+            0.14 * Math.max(0, stPair - 3) + 0.04 * Math.max(0, hitsP - 7);
           bridgeScores[abNow] += wVote;
-          if (baNow !== abNow) bridgeScores[baNow] += 0.85 * wVote;
+          if (baNow !== abNow) bridgeScores[baNow] += 0.9 * wVote;
         }
       }
 
-      const flLatest = brFlats[brFlats.length - 1];
-      let pyr = Array.from({ length: 10 }, (_, j) => flLatest.charCodeAt(j) - 48);
+      let pyr = Array.from({ length: 10 }, (_, j) => flNowD[j]);
       while (pyr.length > 2) {
         const nxt = [];
         for (let j = 0; j < pyr.length - 1; j++) {
@@ -1226,45 +1249,26 @@
       }
       const pasAb = pyr[0] * 10 + pyr[1];
       const pasBa = MIRROR_IDX[pasAb];
-      bridgeScores[pasAb] += 0.22;
-      if (pasBa !== pasAb) bridgeScores[pasBa] += 0.18;
-
-      const segRanges = [
-        [0, 5],
-        [5, 10],
-        [10, 15],
-        [15, 20],
-        [20, 25],
-        [25, 30],
-        [30, 35],
-      ];
-      for (const [ss, se] of segRanges) {
-        const seg = flLatest.slice(ss, se);
-        for (let pos = 0; pos <= seg.length - 4; pos++) {
-          if (seg[pos] === seg[pos + 3]) {
-            const kAb =
-              (seg.charCodeAt(pos + 1) - 48) * 10 +
-              (seg.charCodeAt(pos + 2) - 48);
-            bridgeScores[kAb] += 0.14;
-            bridgeScores[MIRROR_IDX[kAb]] += 0.1;
-          }
-        }
-      }
+      bridgeScores[pasAb] += 0.35;
+      if (pasBa !== pasAb) bridgeScores[pasBa] += 0.3;
     }
 
     let sumBs = 0.0;
     for (let i = 0; i < 100; i++) sumBs += bridgeScores[i];
-    const meanBs = sumBs / 100.0;
+    const meanBs = sumBs * 0.01;
+    let varBs = 0.0;
+    for (let i = 0; i < 100; i++) varBs += Math.pow(bridgeScores[i] - meanBs, 2);
+    const sdBs = Math.sqrt(varBs * 0.01) || 1.0;
     const rawBridge107 = Array.from({ length: 100 }, (_, i) =>
       sigmoid(
         baseLogit +
-          Math.min(0.38, Math.max(-0.22, 0.45 * (bridgeScores[i] - meanBs)))
+          0.11 * Math.max(-2.2, Math.min(2.8, (bridgeScores[i] - meanBs) / sdBs))
       )
     );
     const probBridge107 = calibrateProbVector(
       rawBridge107,
       empiricalTargetSum,
-      0.45
+      0.65
     );
 
     // 14. ISING PAIRWISE SPIN NETWORK & MIRROR/SHADOW/SANDWICH COUPLING
@@ -1577,7 +1581,7 @@
   function computePrequentialModelSkills(
     draws,
     mode = "loto27",
-    lookback = 40,
+    lookback = 45,
     precomputed = null
   ) {
     const n = draws.length;
@@ -1593,13 +1597,13 @@
       precomputed && precomputed.activeFlags && precomputed.prefixHashes
         ? precomputed
         : prepareCompactDraws(draws, mode);
-    const effLb = mode === "loto27" ? Math.max(lookback, 40) : lookback;
+    const effLb = mode === "loto27" ? Math.max(lookback, 45) : lookback;
     const startT = Math.max(35, n - effLb);
 
     for (let t = startT; t < n; t++) {
       const age = n - 1 - t;
       const td = draws[t];
-      const stepKey = `v6|${mode}|${t}|${pc.prefixHashes[t]}|${td.date}|${td.prizes?.special ?? td.special_last2}`;
+      const stepKey = `v7|${mode}|${t}|${pc.prefixHashes[t]}|${td.date}|${td.prizes?.special ?? td.special_last2}`;
       let stepSkills = lruGet(PREQ_STEP_CACHE, stepKey);
       if (!stepSkills) {
         const { modelsOut, targetSum } = computeSixteenModelsRaw(
@@ -1623,8 +1627,8 @@
           const wf = Math.pow(0.88, age);
           for (const k of MODEL_KEYS) skFast[k] += wf * stepSkills[k];
         }
-        if (age < 40) {
-          const ws = Math.pow(0.96, age);
+        if (age < 45) {
+          const ws = Math.pow(0.965, age);
           for (const k of MODEL_KEYS) skSlow[k] += ws * stepSkills[k];
         }
       } else {
@@ -1636,7 +1640,7 @@
     if (mode === "loto27") {
       const out = {};
       for (const k of MODEL_KEYS) {
-        out[k] = 0.55 * skFast[k] + 0.45 * (skSlow[k] * 0.4);
+        out[k] = 0.45 * skFast[k] + 0.55 * (skSlow[k] * 0.42);
       }
       return out;
     }
@@ -1669,15 +1673,15 @@
       );
       if (stdSk > 1e-6) {
         if (method === "meta_ridge_stacking") {
-          const etaMr = targetSum > 5.0 ? 1.3 : 0.45;
+          const etaMr = targetSum > 5.0 ? 0.65 : 0.45;
           const rawMr = {};
           let swMr = 0.0;
           for (const k of MODEL_KEYS) {
             const arg = Math.max(
-              -1.6,
+              -1.1,
               Math.min(
-                1.6,
-                (etaMr * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.3)
+                1.1,
+                (etaMr * ((prequentialLl[k] ?? meanSk) - meanSk)) / (stdSk + 0.35)
               )
             );
             rawMr[k] = Math.max(0.003, baseW[k] * Math.exp(arg));
@@ -1815,9 +1819,10 @@
       };
     }
 
-    // Default Flagship V6: 'meta_ridge_stacking'
+    // Default Flagship V7: 'meta_ridge_stacking'
     const zAcc = new Float64Array(100);
     const bAcc = new Float64Array(100);
+    const top10Votes = new Int32Array(100);
     for (const k of MODEL_KEYS) {
       const wk = effW[k];
       const vec = modelsOut[k];
@@ -1829,6 +1834,9 @@
         const pos = pIdx + 1;
         const idxI = order[pIdx];
         bAcc[idxI] += wk * (0.5 * ((100.5 - pos) / 100.0) + 0.5 * (8.0 / (7.0 + pos)));
+        if (pos <= 10 && wk >= 0.04) {
+          top10Votes[idxI] += 1;
+        }
       }
       for (let i = 0; i < 100; i++) {
         zAcc[i] += wk * zk[i];
@@ -1850,13 +1858,33 @@
     }
     const sdz = Math.sqrt(varZ * 0.01) || 1.0;
     const sdb = Math.sqrt(varB * 0.01) || 1.0;
-    const zRat = 0.85;
+    const isLoto = targetSum > 5.0;
+    const zRat = isLoto ? 0.75 : 0.85;
+    const consB = isLoto ? 0.08 : 0.0;
+    const combSc = Array.from(
+      { length: 100 },
+      (_, i) =>
+        zRat * ((zAcc[i] - mz) / sdz) +
+        (1.0 - zRat) * ((bAcc[i] - mb) / sdb) +
+        consB * top10Votes[i]
+    );
+    if (isLoto) {
+      const prelim = Array.from({ length: 100 }, (_, idx) => idx).sort(
+        (a, b) => combSc[b] - combSc[a] || a - b
+      );
+      const hSeen = new Int32Array(10);
+      const tSeen = new Int32Array(10);
+      for (let r = 0; r < 20; r++) {
+        const idxI = prelim[r];
+        const hi = Math.floor(idxI / 10);
+        const ti = idxI % 10;
+        combSc[idxI] -= 0.16 * tSeen[ti] + 0.12 * hSeen[hi];
+        hSeen[hi] += 1;
+        tSeen[ti] += 1;
+      }
+    }
     const metaRaw = Array.from({ length: 100 }, (_, i) =>
-      sigmoid(
-        bLogit +
-          targetDisp *
-            (zRat * ((zAcc[i] - mz) / sdz) + (1.0 - zRat) * ((bAcc[i] - mb) / sdb))
-      )
+      sigmoid(bLogit + targetDisp * combSc[i])
     );
     return {
       probs: calibrateProbVector(metaRaw, targetSum, 0.9),
@@ -1955,7 +1983,7 @@
       method === "meta_ridge_stacking" ||
       method === "super_stacking" ||
       method === "bayesian_bma"
-        ? computePrequentialModelSkills(draws, mode, 40, precomp)
+        ? computePrequentialModelSkills(draws, mode, 45, precomp)
         : null;
 
     let { probs: ensProbs, effWeights } = combineEnsembleProbs(
@@ -2136,7 +2164,7 @@
 
     const precomp = prepareCompactDraws(draws, mode);
     const startIdx = Math.max(minTrain, n - testDays);
-    const warmStart = Math.max(minTrain, startIdx - 40);
+    const warmStart = Math.max(minTrain, startIdx - 45);
     const stepCache = [];
     const stepSkillsHistory = [];
 
@@ -2170,14 +2198,14 @@
               for (const k of MODEL_KEYS) skF[k] += wf * pastSk[k];
             });
           stepSkillsHistory
-            .slice(-40)
+            .slice(-45)
             .reverse()
             .forEach((pastSk, ageIdx) => {
-              const ws = Math.pow(0.96, ageIdx);
+              const ws = Math.pow(0.965, ageIdx);
               for (const k of MODEL_KEYS) skS[k] += ws * pastSk[k];
             });
           for (const k of MODEL_KEYS) {
-            rollingSk[k] = 0.55 * skF[k] + 0.45 * (skS[k] * 0.4);
+            rollingSk[k] = 0.45 * skF[k] + 0.55 * (skS[k] * 0.42);
           }
         } else {
           for (const k of MODEL_KEYS) rollingSk[k] = 0.0;

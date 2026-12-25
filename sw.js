@@ -1,6 +1,6 @@
 // Bộ nhớ đệm offline cho app XSMB iPhone (V2.1 — Tích hợp Động cơ Đề V5 15 Thuật toán & Giải mã giấc mơ AI Gemini).
 // Vỏ app & mã nguồn: ưu tiên mạng khi trực tuyến để luôn nhận bản cập nhật giao diện mới nhất từ GitHub Pages ngay lần mở đầu tiên, tự chuyển sang bộ nhớ đệm khi mất mạng.
-const VERSION = "xsmb-iphone-v2.3.0";
+const VERSION = "xsmb-iphone-v2.4.0";
 const SHELL = [
   "./",
   "./index.html",

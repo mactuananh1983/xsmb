@@ -539,7 +539,7 @@
     const w180f = Math.min(180, n);
     const w365 = Math.min(365, n);
 
-    // M1 (`bo_bong_kep`): Multi-Horizon Equilibrium Deficit Reversion (22/28/365d)
+    // M1 (`bo_bong_kep`): Unbiased Structural Equilibrium Deficit Reversion (22/28/365d)
     const rawM01 = new Array(100);
     for (let i = 0; i < 100; i++) {
       const a = NUM_HEAD[i];
@@ -548,8 +548,7 @@
       const df = NUM_DIFF[i];
       const bk = NUM_BO[i];
       rawM01[i] =
-        (0.55 * ((cntAll[i] + 0.75) / (n + 75.0)) +
-          0.45 * ((cnt365[i] + 0.45) / (w365 + 45.0))) *
+        Math.pow((w365 * 0.01 + 4.5) / (cnt365[i] + 4.5), 0.16) *
         Math.pow((w22 * 0.1 + 2.8) / (wc22.hw[a] + 2.8), 0.3) *
         Math.pow((w22 * 0.1 + 2.8) / (wc22.tw[b] + 2.8), 0.3) *
         Math.pow((w22 * 0.1 + 2.8) / (wc22.sw[u] + 2.8), 0.3) *
@@ -600,9 +599,7 @@
 
     const grid = Array.from(
       { length: 100 },
-      (_, i) =>
-        0.55 * ((cntAll[i] + 1.0) / (n + 100.0)) +
-        0.45 * ((cnt365[i] + 0.6) / (w365 + 60.0))
+      (_, i) => 0.01 * Math.pow((w180f * 0.01 + 3.5) / (cnt180[i] + 3.5), 0.15)
     );
     for (let iter = 0; iter < 4; iter++) {
       for (let a = 0; a < 10; a++) {
@@ -784,14 +781,13 @@
       const bk = NUM_BO[i];
       const pk = NUM_PAR[i];
       rawM07[i] =
-        Math.pow((cntAll[i] + 1.5) / (n + 150.0), 0.45) *
         Math.pow(
           0.5 *
             ((w35 * 0.019 + 1.2) / (ct35[a][u] + 1.2) +
               (w35 * 0.019 + 1.2) / (ct35[b][u] + 1.2)),
-          0.45
+          0.48
         ) *
-        Math.pow((w35 * BO_BASE_PROB[bk] * 0.25 + 0.9) / (bp35[bk][pk] + 0.9), 0.35);
+        Math.pow((w35 * BO_BASE_PROB[bk] * 0.25 + 0.9) / (bp35[bk][pk] + 0.9), 0.38);
     }
     const probM07 = normProb100(rawM07);
 
@@ -952,16 +948,16 @@
     }
     const probM12 = normProb100(rawM12);
 
-    // M13 (`dirichlet_multiscale_db`): Multi-Scale Decayed Dirichlet Posterior (90/180/365/All)
+    // M13 (`dirichlet_multiscale_db`): Heavy-Prior Unbiased Dirichlet Posterior + 90d Deficit
     const rawM13 = new Array(100);
     for (let i = 0; i < 100; i++) {
       rawM13[i] =
         Math.pow(
-          0.45 * ((cntAll[i] + 1.2) / (n + 120.0)) +
-            0.35 * ((cnt365[i] + 0.8) / (w365 + 80.0)) +
-            0.2 * ((cnt180[i] + 0.6) / (w180f + 60.0)),
-          0.68
-        ) * Math.pow((w90f * 0.01 + 1.6) / (cnt90[i] + 1.6), 0.32);
+          0.45 * ((cntAll[i] + 4.5) / (n + 450.0)) +
+            0.35 * ((cnt365[i] + 3.5) / (w365 + 350.0)) +
+            0.2 * ((cnt180[i] + 2.5) / (w180f + 250.0)),
+          0.5
+        ) * Math.pow((w90f * 0.01 + 1.8) / (cnt90[i] + 1.8), 0.38);
     }
     const probM13 = normProb100(rawM13);
 
@@ -1021,20 +1017,22 @@
     }
     const probM14 = normProb100(rawM14);
 
-    // M15 (`polya_cycle_resonance`): Dirichlet-Multinomial Pólya Shrinkage + Smooth Cycle Resonance
+    // M15 (`polya_cycle_resonance`): Unbiased 100-Ball Cycle Resonance + Bộ Maturity
     const rawM15 = new Array(100);
     for (let i = 0; i < 100; i++) {
-      const estMeanGap = (n + 500.0) / (cntAll[i] + 5.05);
-      const ratio = numGan[i] / Math.max(20.0, estMeanGap);
+      const ratio = numGan[i] / 100.0;
       let resF;
-      if (ratio <= 1.45) {
-        resF = 0.94 + 0.2 * Math.sin(Math.PI * Math.min(1.0, ratio / 1.45));
+      if (ratio <= 1.5) {
+        resF = 0.92 + 0.24 * Math.sin(Math.PI * Math.min(1.0, ratio / 1.5));
       } else if (ratio <= 2.8) {
-        resF = 1.02 - 0.07 * (ratio - 1.45);
+        resF = 1.04 - 0.06 * (ratio - 1.5);
       } else {
-        resF = 0.88;
+        resF = 0.9;
       }
-      rawM15[i] = Math.pow((cnt365[i] + 0.35) / (w365 + 35.0), 0.48) * resF;
+      const bk = NUM_BO[i];
+      const boRatioI = boGan[bk] / (1.0 / BO_BASE_PROB[bk] - 1.0);
+      const boMatI = boRatioI >= 0.65 && boRatioI <= 1.85 ? 1.06 : 1.0;
+      rawM15[i] = resF * boMatI;
     }
     const probM15 = normProb100(rawM15);
 
@@ -1104,7 +1102,7 @@
       const age = n - 1 - t;
       const actIdx = parseInt(String(draws[t].special_last2).padStart(2, "0"), 10);
       const pHashT = prefixHashes ? prefixHashes[t] : t;
-      const stepCk = `v6|${t}|${pHashT}|${actIdx}`;
+      const stepCk = `v7|${t}|${pHashT}|${actIdx}`;
       let stepSk = SPECIAL_STEP_SKILL_CACHE.get(stepCk);
       if (!stepSk) {
         const subT = compute15SpecialModelsCore(draws, t, draws[t].station, pHashT).subVecs;
@@ -1140,7 +1138,7 @@
     for (const k of SPECIAL_MODEL_KEYS) {
       const v =
         priorWeights[k] *
-        Math.exp(Math.max(-0.85, Math.min(1.0, 0.3 * skFast[k] + 0.18 * skSlow[k])));
+        Math.exp(Math.max(-0.85, Math.min(1.0, 0.28 * skFast[k] + 0.18 * skSlow[k])));
       rawW[k] = v;
       sw += v;
     }
